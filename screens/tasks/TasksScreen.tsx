@@ -224,7 +224,7 @@ export default function TasksScreen({ checkIns, onCheckInSubmitted }: Props) {
 
   const fetchForms = useCallback(async () => {
     if (!user) return
-    const [{ data: profile }, { data: rows }] = await Promise.all([
+    const [{ data: profile }, { data: rows, error: rowsErr }] = await Promise.all([
       supabase.from('profiles').select('first_name, last_name').eq('id', user.id).single(),
       supabase
         .from('form_assignments')
@@ -236,6 +236,10 @@ export default function TasksScreen({ checkIns, onCheckInSubmitted }: Props) {
         .neq('status', 'completed')
         .order('assigned_at', { ascending: false }),
     ])
+    if (rowsErr) {
+      console.error('[fetchForms] form_assignments query failed:', JSON.stringify(rowsErr))
+      Alert.alert('Could not load forms', rowsErr.message)
+    }
     const name = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || 'Client'
     setClientName(name)
     setAssignments((rows ?? []) as unknown as Assignment[])
