@@ -239,6 +239,8 @@ export default function TasksScreen({ checkIns, onCheckInSubmitted }: Props) {
     if (rowsErr) {
       console.error('[fetchForms] form_assignments query failed:', JSON.stringify(rowsErr))
       Alert.alert('Could not load forms', rowsErr.message)
+    } else {
+      console.log('[fetchForms] rows returned:', rows?.length ?? 0, JSON.stringify(rows?.map(r => ({ id: r.id, status: r.status, has_template: !!(r as any).form_template }))))
     }
     const name = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || 'Client'
     setClientName(name)
@@ -342,11 +344,12 @@ export default function TasksScreen({ checkIns, onCheckInSubmitted }: Props) {
       const bytes   = new Uint8Array(binary.length)
       for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
 
-      // Upload per-document copy (audit trail)
-      const storagePath = `${user.id}/form-${activeDoc.id}-signature.png`
+      // Unique timestamp ensures a fresh URL on every re-signature, bypassing
+      // CDN caching of the old image at the same path.
+      const storagePath = `${user.id}/form-${activeDoc.id}-sig-${Date.now()}.png`
       const { error: uploadErr } = await supabase.storage
         .from('signatures')
-        .upload(storagePath, bytes.buffer, { upsert: true, contentType: 'image/png' })
+        .upload(storagePath, bytes.buffer, { contentType: 'image/png' })
       if (uploadErr) throw uploadErr
 
       // Use public URL (permanent, no expiry — bucket must be public)
